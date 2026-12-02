@@ -3,7 +3,6 @@ package net
 import (
 	"net"
 	"net/http"
-	"strings"
 )
 
 // ForwardedHeaders sets non-standard X-Forwarded-* Headers
@@ -32,15 +31,16 @@ func (h *ForwardedHeaders) Set(req *http.Request) {
 			addr = host
 		}
 
-		v := strings.Join(req.Header.Values("X-Forwarded-For"), ", ")
-		if v == "" {
-			v = addr
-		} else if h.PrependFor {
-			v = addr + ", " + v
-		} else {
-			v = v + ", " + addr
+		ff := req.Header["X-Forwarded-For"]
+		switch {
+		case len(ff) == 0:
+			req.Header.Set("X-Forwarded-For", addr)
+		case h.PrependFor:
+			ff[0] = joinForwardedFor(addr, ff[0])
+		default:
+			last := len(ff) - 1
+			ff[last] = joinForwardedFor(ff[last], addr)
 		}
-		req.Header.Set("X-Forwarded-For", v)
 	}
 
 	if h.Host {
@@ -74,6 +74,16 @@ func (h *ForwardedHeaders) Set(req *http.Request) {
 	} else if h.Proto != "" {
 		req.Header.Set("X-Forwarded-Proto", h.Proto)
 	}
+}
+
+func joinForwardedFor(first, second string) string {
+	if first == "" {
+		return second
+	}
+	if second == "" {
+		return first
+	}
+	return first + ", " + second
 }
 
 type ForwardedHeadersHandler struct {

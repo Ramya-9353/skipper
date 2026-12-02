@@ -69,6 +69,17 @@ func TestForwardedHeaders(t *testing.T) {
 			},
 		},
 		{
+			name:       "append xff with empty field line",
+			remoteAddr: "1.2.3.4:56",
+			header: http.Header{
+				"X-Forwarded-For": []string{""},
+			},
+			forwarded: ForwardedHeaders{For: true},
+			expected: http.Header{
+				"X-Forwarded-For": []string{"1.2.3.4"},
+			},
+		},
+		{
 			name:       "append xff with multiple field lines",
 			remoteAddr: "1.2.3.4:56",
 			header: http.Header{
@@ -76,7 +87,7 @@ func TestForwardedHeaders(t *testing.T) {
 			},
 			forwarded: ForwardedHeaders{For: true},
 			expected: http.Header{
-				"X-Forwarded-For": []string{"4.3.2.1, 5.6.7.8, 1.2.3.4"},
+				"X-Forwarded-For": []string{"4.3.2.1", "5.6.7.8, 1.2.3.4"},
 			},
 		},
 		{
@@ -87,7 +98,7 @@ func TestForwardedHeaders(t *testing.T) {
 			},
 			forwarded: ForwardedHeaders{PrependFor: true},
 			expected: http.Header{
-				"X-Forwarded-For": []string{"1.2.3.4, 4.3.2.1, 5.6.7.8"},
+				"X-Forwarded-For": []string{"1.2.3.4, 4.3.2.1", "5.6.7.8"},
 			},
 		},
 		{

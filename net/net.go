@@ -68,39 +68,41 @@ func RemoteHost(r *http.Request) net.IP {
 //
 //	X-Forwarded-For: ip-address-1, ip-address-2, client-ip-address
 func RemoteAddrFromLast(r *http.Request) netip.Addr {
-	ffs := strings.Join(r.Header.Values("X-Forwarded-For"), ",")
-	if ffs == "" {
-		addr, _ := netip.ParseAddr(stripPort(r.RemoteAddr))
-		return addr
+	if last := lastForwardedFor(r); last != "" {
+		if addr, err := netip.ParseAddr(stripPort(last)); err == nil {
+			return addr
+		}
 	}
 
-	last := ffs
-	if i := strings.LastIndex(ffs, ","); i != -1 {
-		last = ffs[i+1:]
-	}
-
-	addr, err := netip.ParseAddr(stripPort(strings.TrimSpace(last)))
-	if err != nil {
-		addr, _ := netip.ParseAddr(stripPort(r.RemoteAddr))
-		return addr
-	}
+	addr, _ := netip.ParseAddr(stripPort(r.RemoteAddr))
 	return addr
 }
 
 // RemoteHostFromLast is *deprecated* use RemoteAddrFromLast instead
 func RemoteHostFromLast(r *http.Request) net.IP {
-	ffs := strings.Join(r.Header.Values("X-Forwarded-For"), ",")
-	ff := ffs
-	if i := strings.LastIndex(ffs, ","); i != -1 {
-		ff = ffs[i+1:]
-	}
-	if ff != "" {
-		if ip := parse(strings.TrimSpace(ff)); ip != nil {
+	if last := lastForwardedFor(r); last != "" {
+		if ip := parse(last); ip != nil {
 			return ip
 		}
 	}
 
 	return parse(r.RemoteAddr)
+}
+
+// A list header may arrive as several field lines, see RFC 9110 section 5.3,
+// so the last element is in the last field line.
+func lastForwardedFor(r *http.Request) string {
+	ffs := r.Header["X-Forwarded-For"]
+	if len(ffs) == 0 {
+		return ""
+	}
+
+	last := ffs[len(ffs)-1]
+	if i := strings.LastIndex(last, ","); i != -1 {
+		last = last[i+1:]
+	}
+
+	return strings.TrimSpace(last)
 }
 
 // IPNets is *deprecated* use netipx.IPSet instead
